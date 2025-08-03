@@ -1,7 +1,6 @@
 export interface GameState {
   currentCategory: string | null;
   currentWord: string | null;
-  previousWord: string | null;
   currentEmojis: string[];
   selectedEmojis: string[];
   usedWords: string[];

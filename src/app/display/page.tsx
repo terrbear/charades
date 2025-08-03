@@ -176,16 +176,6 @@ export default function DisplayPage() {
           </div>
         )}
 
-        {/* Previous Word Display */}
-        {gameState.previousWord && (
-          <div className="bg-yellow-50 border-2 border-yellow-200 rounded-lg shadow-2xl p-6 mb-8 text-center">
-            <h2 className="text-xl font-bold text-gray-600 mb-2">Previous Word:</h2>
-            <div className="text-3xl font-bold text-yellow-600">
-              {gameState.previousWord}
-            </div>
-          </div>
-        )}
-
         {/* Selected Emojis Display */}
         <div className="bg-white rounded-lg shadow-2xl p-8">
           <h2 className="text-3xl font-bold text-center mb-8">Selected Emojis:</h2>

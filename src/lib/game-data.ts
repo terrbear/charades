@@ -3,7 +3,6 @@ import { videogamesWords } from './categories/videogames';
 import { brandsWords } from './categories/brands';
 import { thanksgivingWords } from './categories/thanksgiving';
 import { sportsWords } from './categories/sports';
-import { animalsWords } from './categories/animals';
 
 export interface GameWord {
   word: string;
@@ -41,11 +40,6 @@ export const gameCategories: GameCategory[] = [
     id: 'sports',
     name: 'Sports',
     words: sportsWords
-  },
-  {
-    id: 'animals',
-    name: 'Animals',
-    words: animalsWords
   }
 ];
 
