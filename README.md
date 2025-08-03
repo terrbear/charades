@@ -23,6 +23,7 @@ A real-time emoji charades game that works across two devices - a controller (iP
 ## Tech Stack
 
 - **Frontend**: Next.js 14, TypeScript, Tailwind CSS
+- **Backend**: TypeScript WebSocket server
 - **UI Components**: shadcn/ui
 - **Real-time Communication**: WebSockets (ws library)
 - **Styling**: Tailwind CSS with CSS variables
@@ -107,6 +108,9 @@ The app uses WebSocket messages for real-time communication:
 - `END_GAME`: Show final score
 
 ## Development
+
+### Server Architecture
+The WebSocket server is now built with TypeScript and directly imports game data from the UI's lib/categories files, ensuring consistency between frontend and backend.
 
 ### Adding More Words
 Edit `src/lib/game-data.ts` to add more words to any category:

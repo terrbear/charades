@@ -5,11 +5,11 @@
   "scripts": {
     "dev": "concurrently \"npm run dev:next\" \"npm run dev:server\"",
     "dev:next": "next dev",
-    "dev:server": "node server.js",
-    "build": "next build",
+    "dev:server": "ts-node --project tsconfig.server.json server.ts",
+    "build": "next build && tsc --project tsconfig.server.json",
     "start": "concurrently \"npm run start:next\" \"npm run start:server\"",
     "start:next": "next start",
-    "start:server": "node server.js",
+    "start:server": "node dist/server.js",
     "lint": "next lint"
   },
   "dependencies": {
@@ -36,6 +36,7 @@
     "eslint": "^8",
     "eslint-config-next": "14.2.5",
     "autoprefixer": "^10.4.19",
-    "concurrently": "^8.2.0"
+    "concurrently": "^8.2.0",
+    "ts-node": "^10.9.0"
   }
 }
