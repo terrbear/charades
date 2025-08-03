@@ -123,6 +123,10 @@ function handleStartGame(roomId: string, categoryId: string) {
     room.gameTimer = null;
   }
 
+  // Reset the game state for a fresh start
+  room.gameState.usedWords = [];
+  room.gameState.score = 0;
+
   // Get a random word from the category that hasn't been used
   const wordData = getRandomWord(category, room.gameState.usedWords);
   
