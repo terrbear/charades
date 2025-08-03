@@ -4,8 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "concurrently \"npm run dev:next\" \"npm run dev:server\"",
+    "dev:https": "concurrently \"npm run dev:next:https\" \"npm run dev:server\"",
     "dev:next": "next dev",
-    "dev:server": "ts-node --project tsconfig.server.json server.ts",
+    "dev:next:https": "next dev --experimental-https",
+    "dev:server": "NODE_ENV=development ts-node --project tsconfig.server.json server.ts",
     "build": "next build && tsc --project tsconfig.server.json",
     "start": "concurrently \"npm run start:next\" \"npm run start:server\"",
     "start:next": "next start",
@@ -22,7 +24,8 @@
     "tailwind-merge": "^2.3.0",
     "class-variance-authority": "^0.7.0",
     "lucide-react": "^0.379.0",
-    "@radix-ui/react-slot": "^1.0.2"
+    "@radix-ui/react-slot": "^1.0.2",
+    "qrcode.react": "^4.2.0"
   },
   "devDependencies": {
     "typescript": "^5",

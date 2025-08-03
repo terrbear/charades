@@ -3,6 +3,10 @@ import { videogamesWords } from './categories/videogames';
 import { brandsWords } from './categories/brands';
 import { thanksgivingWords } from './categories/thanksgiving';
 import { sportsWords } from './categories/sports';
+import { usStatesWords } from './categories/usstates';
+import { occupationsWords } from './categories/occupations';
+import { foodDrinksWords } from './categories/fooddrinks';
+import { actionsWords } from './categories/actions';
 
 export interface GameWord {
   word: string;
@@ -40,6 +44,26 @@ export const gameCategories: GameCategory[] = [
     id: 'sports',
     name: 'Sports',
     words: sportsWords
+  },
+  {
+    id: 'usstates',
+    name: 'US States',
+    words: usStatesWords
+  },
+  {
+    id: 'occupations',
+    name: 'Occupations',
+    words: occupationsWords
+  },
+  {
+    id: 'fooddrinks',
+    name: 'Food & Drinks',
+    words: foodDrinksWords
+  },
+  {
+    id: 'actions',
+    name: 'Actions & Activities',
+    words: actionsWords
   }
 ];
 

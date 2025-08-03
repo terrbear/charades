@@ -1,24 +1,46 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { gameCategories } from '@/lib/game-data'
 import { GameWebSocket } from '@/lib/websocket'
 import { GameState } from '@/types/game'
 
 export default function ControllerPage() {
-  const [roomId] = useState(() => Math.random().toString(36).substring(7))
+  const [roomId, setRoomId] = useState('')
   const [websocket, setWebsocket] = useState<GameWebSocket | null>(null)
   const [gameState, setGameState] = useState<GameState | null>(null)
   const [connected, setConnected] = useState(false)
   const [gameEndReason, setGameEndReason] = useState<string>('')
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const searchParams = useSearchParams()
+
+  // Check if there's a room parameter in the URL
+  useEffect(() => {
+    const urlRoomId = searchParams.get('room')
+    if (urlRoomId) {
+      setRoomId(urlRoomId)
+      return
+    }
+    
+    // Generate room ID only if no room parameter
+    setRoomId(Math.random().toString(36).substring(7))
+  }, [searchParams])
 
   useEffect(() => {
+    if (!roomId) return // Wait for room ID to be generated
+    
     const ws = new GameWebSocket(roomId, 'controller')
     
     ws.onGameStateUpdate = (state: GameState) => {
       setGameState(state)
+      
+      // If showing word reveal, the controller can trigger next word early
+      if (state.showWordReveal && state.isGameActive) {
+        // The controller will automatically proceed after the display timeout
+        // but can also trigger early by selecting new emojis
+      }
     }
     
     ws.onGameEnd = (score: number, reason?: string) => {
@@ -46,6 +68,12 @@ export default function ControllerPage() {
 
   const handleEmojiClick = (emoji: string) => {
     if (websocket && gameState?.isGameActive) {
+      // If showing word reveal, hide it and proceed to next word
+      if (gameState.showWordReveal) {
+        websocket.hideWordReveal()
+        return
+      }
+      
       websocket.selectEmoji(emoji)
     }
   }
@@ -66,6 +94,18 @@ export default function ControllerPage() {
     if (websocket && gameState?.isGameActive && selectedCategory) {
       websocket.skipWord(selectedCategory)
     }
+  }
+
+  // Show loading while room ID is being generated
+  if (!roomId) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-400 to-purple-600 p-4 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-2xl p-8 text-center">
+          <div className="text-2xl font-bold text-gray-800 mb-4">🎮 Loading Controller...</div>
+          <div className="text-gray-600">Generating Room ID...</div>
+        </div>
+      </div>
+    )
   }
 
   // Show game over screen
@@ -159,8 +199,17 @@ export default function ControllerPage() {
         <div className="bg-white rounded-lg shadow-2xl p-4 mb-4">
           <h2 className="text-xl font-bold text-center mb-2">Current Word:</h2>
           <div className="text-2xl font-bold text-center text-purple-600">
-            {gameState.currentWord}
+            {gameState.showWordReveal ? (
+              <span className="text-green-600">Showing: {gameState.showWordReveal.word}</span>
+            ) : (
+              gameState.currentWord
+            )}
           </div>
+          {gameState.showWordReveal && (
+            <div className="text-sm text-center text-gray-500 mt-2">
+              Click any emoji to continue to next word
+            </div>
+          )}
         </div>
 
         {/* Emoji Grid */}
@@ -171,13 +220,21 @@ export default function ControllerPage() {
               <button
                 key={index}
                 onClick={() => handleEmojiClick(emoji)}
-                className="w-12 h-12 text-2xl bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+                className={`w-12 h-12 text-2xl bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors ${
+                  gameState.showWordReveal ? 'cursor-pointer bg-yellow-100 hover:bg-yellow-200' : ''
+                }`}
                 disabled={!gameState.isGameActive}
+                title={gameState.showWordReveal ? 'Click to continue to next word' : ''}
               >
                 {emoji}
               </button>
             ))}
           </div>
+          {gameState.showWordReveal && (
+            <div className="text-center text-sm text-gray-600 mt-4">
+              Emoji grid is highlighted - click any emoji to proceed to next word
+            </div>
+          )}
         </div>
 
         {/* Selected Emojis Display */}
@@ -195,7 +252,7 @@ export default function ControllerPage() {
           <Button
             onClick={handleDeleteEmoji}
             variant="outline"
-            disabled={!gameState.isGameActive || gameState.selectedEmojis.length === 0}
+            disabled={!gameState.isGameActive || gameState.selectedEmojis.length === 0 || !!gameState.showWordReveal}
             className="h-12"
           >
             🗑️ Delete
@@ -203,7 +260,7 @@ export default function ControllerPage() {
           <Button
             onClick={handleCorrectAnswer}
             className="h-12 bg-green-500 hover:bg-green-600"
-            disabled={!gameState.isGameActive}
+            disabled={!gameState.isGameActive || !!gameState.showWordReveal}
           >
             ✅ They got it!
           </Button>
@@ -211,7 +268,7 @@ export default function ControllerPage() {
             onClick={handleSkipWord}
             variant="secondary"
             className="h-12"
-            disabled={!gameState.isGameActive}
+            disabled={!gameState.isGameActive || !!gameState.showWordReveal}
           >
             ⏭️ Skip
           </Button>

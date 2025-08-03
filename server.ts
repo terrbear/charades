@@ -1,6 +1,5 @@
 import { WebSocketServer } from 'ws';
-import { v4 as uuidv4 } from 'uuid';
-import { gameCategories, GameCategory, GameWord, getCategoryById, getRandomWord } from './src/lib/game-data';
+import {  GameWord, getCategoryById, getRandomWord } from './src/lib/game-data';
 
 const PORT = 8080;
 const rooms = new Map();
@@ -23,6 +22,11 @@ interface GameState {
   timeRemaining: number;
   isGameActive: boolean;
   roundStartTime: number | null;
+  showWordReveal?: {
+    word: string;
+    gifUrl: string;
+    gifTitle: string;
+  } | null;
 }
 
 // Create WebSocket server
@@ -84,6 +88,9 @@ function handleMessage(ws: any, message: any) {
       break;
     case 'SKIP_WORD':
       handleSkipWord(roomId, payload.categoryId);
+      break;
+    case 'HIDE_WORD_REVEAL':
+      handleHideWordReveal(roomId);
       break;
   }
 }
@@ -149,11 +156,12 @@ function handleStartGame(roomId: string, categoryId: string) {
   room.gameState = {
     ...room.gameState,
     currentCategory: categoryId,
+    categoryName: category.name,
     currentWord: wordData.word,
     currentEmojis: emojis,
     selectedEmojis: [],
     usedWords: [...room.gameState.usedWords, wordData.word],
-    timeRemaining: 60,
+    timeRemaining: 180,
     isGameActive: true,
     roundStartTime: Date.now()
   };
@@ -194,89 +202,31 @@ function handleCorrectAnswer(roomId: string) {
   const room = rooms.get(roomId);
   if (!room || !room.gameState.isGameActive) return;
 
+  const currentWord = room.gameState.currentWord;
   room.gameState.score += 1;
 
-  // Get new word from same category
-  const category = getCategoryById(room.gameState.currentCategory!);
-  if (category) {
-    const wordData = getRandomWord(category, room.gameState.usedWords);
-    
-    if (!wordData) {
-      // All words used - end game early
-      room.gameState.isGameActive = false;
-      
-      // Clear the timer
-      if (room.gameTimer) {
-        clearInterval(room.gameTimer);
-        room.gameTimer = null;
-      }
-      
-      broadcastToRoom(roomId, {
-        type: 'END_GAME',
-        payload: { 
-          finalScore: room.gameState.score,
-          reason: 'All words completed!'
-        }
-      });
-      return;
-    }
-    
-    // Get emojis for the new word
-    const emojis = getRandomEmojis(wordData, 25);
-    
-    room.gameState.currentWord = wordData.word;
-    room.gameState.currentEmojis = emojis;
-    room.gameState.selectedEmojis = [];
-    room.gameState.usedWords = [...room.gameState.usedWords, wordData.word];
-  }
+  // Show word reveal with GIF for 3 seconds
+  showWordReveal(room, currentWord!, true);
 
-  broadcastToRoom(roomId, {
-    type: 'GAME_STATE',
-    payload: room.gameState
-  });
+  // Set timeout to continue to next word
+  setTimeout(() => {
+    proceedToNextWord(roomId);
+  }, 3000);
 }
 
 function handleSkipWord(roomId: string, categoryId: string) {
   const room = rooms.get(roomId);
   if (!room || !room.gameState.isGameActive) return;
 
-  const category = getCategoryById(categoryId);
-  if (category) {
-    const wordData = getRandomWord(category, room.gameState.usedWords);
-    
-    if (!wordData) {
-      // All words used - end game early
-      room.gameState.isGameActive = false;
-      
-      // Clear the timer
-      if (room.gameTimer) {
-        clearInterval(room.gameTimer);
-        room.gameTimer = null;
-      }
-      
-      broadcastToRoom(roomId, {
-        type: 'END_GAME',
-        payload: { 
-          finalScore: room.gameState.score,
-          reason: 'All words completed!'
-        }
-      });
-      return;
-    }
-    
-    // Get emojis for the new word
-    const emojis = getRandomEmojis(wordData, 25);
-    
-    room.gameState.currentWord = wordData.word;
-    room.gameState.currentEmojis = emojis;
-    room.gameState.selectedEmojis = [];
-    room.gameState.usedWords = [...room.gameState.usedWords, wordData.word];
-  }
+  const currentWord = room.gameState.currentWord;
 
-  broadcastToRoom(roomId, {
-    type: 'GAME_STATE',
-    payload: room.gameState
-  });
+  // Show word reveal with GIF for 3 seconds  
+  showWordReveal(room, currentWord!, false);
+
+  // Set timeout to continue to next word
+  setTimeout(() => {
+    proceedToNextWord(roomId);
+  }, 3000);
 }
 
 function startGameTimer(roomId: string) {
@@ -332,6 +282,180 @@ function broadcastToRoom(roomId: string, message: any) {
   });
 }
 
+async function showWordReveal(room: Room, word: string, wasCorrect: boolean) {
+  try {
+    // Try to fetch a GIF for the word
+    const gifData = await fetchGiphyGif(word);
+    
+    if (gifData) {
+      room.gameState.showWordReveal = {
+        word: word,
+        gifUrl: gifData.url,
+        gifTitle: gifData.title
+      };
+    } else {
+      // Fallback if no GIF found - still show the word
+      room.gameState.showWordReveal = {
+        word: word,
+        gifUrl: '',
+        gifTitle: word
+      };
+    }
+
+    // Broadcast the word reveal
+    broadcastToRoom(room.id, {
+      type: 'GAME_STATE',
+      payload: room.gameState
+    });
+
+    // Also send a word answered event
+    broadcastToRoom(room.id, {
+      type: 'WORD_ANSWERED',
+      payload: { word, wasCorrect }
+    });
+  } catch (error) {
+    console.error('Error showing word reveal:', error);
+    // Continue without GIF but still show the word
+    room.gameState.showWordReveal = {
+      word: word,
+      gifUrl: '',
+      gifTitle: word
+    };
+    
+    broadcastToRoom(room.id, {
+      type: 'GAME_STATE',
+      payload: room.gameState
+    });
+
+    // Still send the word answered event
+    broadcastToRoom(room.id, {
+      type: 'WORD_ANSWERED',
+      payload: { word, wasCorrect }
+    });
+  }
+}
+
+function handleHideWordReveal(roomId: string) {
+  const room = rooms.get(roomId);
+  if (!room) return;
+
+  room.gameState.showWordReveal = null;
+  
+  broadcastToRoom(roomId, {
+    type: 'GAME_STATE',
+    payload: room.gameState
+  });
+
+  // Continue to next word
+  proceedToNextWord(roomId);
+}
+
+function proceedToNextWord(roomId: string) {
+  const room = rooms.get(roomId);
+  if (!room || !room.gameState.isGameActive) return;
+
+  // Clear word reveal
+  room.gameState.showWordReveal = null;
+
+  // Get new word from same category
+  const category = getCategoryById(room.gameState.currentCategory!);
+  if (category) {
+    const wordData = getRandomWord(category, room.gameState.usedWords);
+    
+    if (!wordData) {
+      // All words used - end game early
+      room.gameState.isGameActive = false;
+      
+      // Clear the timer
+      if (room.gameTimer) {
+        clearInterval(room.gameTimer);
+        room.gameTimer = null;
+      }
+      
+      broadcastToRoom(roomId, {
+        type: 'END_GAME',
+        payload: { 
+          finalScore: room.gameState.score,
+          reason: 'All words completed!'
+        }
+      });
+      return;
+    }
+    
+    // Get emojis for the new word
+    const emojis = getRandomEmojis(wordData, 25);
+    
+    room.gameState.currentWord = wordData.word;
+    room.gameState.currentEmojis = emojis;
+    room.gameState.selectedEmojis = [];
+    room.gameState.usedWords = [...room.gameState.usedWords, wordData.word];
+  }
+
+  broadcastToRoom(roomId, {
+    type: 'GAME_STATE',
+    payload: room.gameState
+  });
+}
+
+async function fetchGiphyGif(word: string) {
+  try {
+    const GIPHY_API_KEY = process.env.NEXT_PUBLIC_GIPHY_API_KEY || 'GlVGYHkr3WSBnllca54iNt0yFbjz7L65';
+    
+    // Format the word for better search results
+    const searchQuery = formatWordForGiphySearch(word);
+    const encodedQuery = encodeURIComponent(searchQuery + ' funny animated');
+    
+    const url = `https://api.giphy.com/v1/gifs/search?api_key=${GIPHY_API_KEY}&q=${encodedQuery}&limit=1&rating=pg&lang=en`;
+    
+    const response = await fetch(url);
+    
+    if (!response.ok) {
+      console.error('GIPHY API error:', response.status, response.statusText);
+      return null;
+    }
+    
+    const data = await response.json();
+    
+    if (data.data && data.data.length > 0) {
+      const gif = data.data[0];
+      return {
+        url: gif.images.fixed_height.url,
+        title: gif.title || word
+      };
+    }
+    
+    return null;
+  } catch (error) {
+    console.error('Error fetching GIF from GIPHY:', error);
+    return null;
+  }
+}
+
+function formatWordForGiphySearch(word: string): string {
+  // Handle multi-word phrases
+  const formattedWord = word.toLowerCase().trim();
+  
+  // For some common patterns, add context to improve search results
+  const contextMap: { [key: string]: string } = {
+    'snow white': 'snow white disney princess',
+    'the little mermaid': 'little mermaid ariel disney',
+    'lion king': 'lion king simba disney',
+    'star wars': 'star wars jedi force',
+    'harry potter': 'harry potter wizard hogwarts',
+    'lord of the rings': 'lord rings gandalf frodo',
+    'super mario': 'super mario nintendo game',
+    'pokemon': 'pokemon pikachu anime',
+    'apple': 'apple company iphone technology',
+    'nike': 'nike swoosh just do it',
+    'coca cola': 'coca cola coke soda',
+    'thanksgiving': 'thanksgiving turkey gratitude',
+    'football': 'american football nfl touchdown',
+    'basketball': 'basketball nba dunk',
+  };
+  
+  return contextMap[formattedWord] || formattedWord;
+}
+
 // Helper function to get random emojis from a word (shuffled)
 function getRandomEmojis(word: GameWord, count: number = 25): string[] {
   const shuffled = [...word.emojis].sort(() => Math.random() - 0.5);
@@ -346,9 +470,10 @@ function createInitialGameState(): GameState {
     selectedEmojis: [],
     usedWords: [],
     score: 0,
-    timeRemaining: 60,
+    timeRemaining: 180,
     isGameActive: false,
-    roundStartTime: null
+    roundStartTime: null,
+    showWordReveal: null
   };
 }
 

@@ -35,3 +35,5 @@ next-env.d.ts
 # Backup files
 *.backup
 dist
+
+certificates

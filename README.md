@@ -5,7 +5,8 @@ A real-time emoji charades game that works across two devices - a controller (iP
 ## Features
 
 - 🎮 Two-device gameplay (Controller + Display)
-- 🔄 Real-time WebSocket communication
+- � QR code auto-joining (NEW!)
+- �🔄 Real-time WebSocket communication
 - 🎯 5 game categories with 5 words each (expandable to 50)
 - 😀 25 random emojis in 5x5 grid
 - ⏱️ 60-second game rounds
@@ -49,9 +50,14 @@ npm run dev
 
 ### Setup
 1. **Start the server**: Run `npm run dev`
-2. **Controller Device** (iPad): Go to `http://localhost:3000/controller`
-3. **Display Device** (TV): Go to `http://localhost:3000/display`
-4. **Connect**: Enter the Room ID shown on controller into the display
+2. **Option A - QR Code (Easy)**:
+   - **Display Device** (TV): Go to `http://localhost:3000/display`
+   - Click "🎮 Start New Game" to generate QR code
+   - **Controller Device** (iPad): Scan the QR code to auto-join
+3. **Option B - Manual**:
+   - **Controller Device** (iPad): Go to `http://localhost:3000/controller`
+   - **Display Device** (TV): Go to `http://localhost:3000/display`
+   - **Connect**: Enter the Room ID shown on controller into the display
 
 ### Gameplay
 1. **Choose Category**: Select one of 5 categories on the controller
